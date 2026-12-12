@@ -1,3 +1,5 @@
+import { setPairedRuntimeProxyResolver } from '../../shared/remote-runtime/requests/paired-runtime-websocket'
+import { lookupPairedRuntimeRoute } from '../network/websocket-proxy-route'
 import { ipcMain, powerMonitor, session } from 'electron'
 import { setPtyHostBindings } from '../ipc/pty/pty-host-bindings'
 import { electronRuntimeDesktopSurface } from './electron-runtime-desktop-surface'
@@ -23,6 +25,7 @@ export function installElectronNativeServices(): void {
   installElectronBrowserCommands()
   // Electron consults default-session proxy config; Node hosts use environment only.
   setDefaultProxySessionResolver(() => session.defaultSession)
+  setPairedRuntimeProxyResolver(lookupPairedRuntimeRoute)
   // Desktop integrations use Chromium networking; Node differs in proxy environment and user agent.
   setMainHttpClient(electronHttpClient)
   // Only Electron supplies streaming speech services; other hosts reject speech calls.

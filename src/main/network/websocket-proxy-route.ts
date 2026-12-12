@@ -1,3 +1,5 @@
+import { normalizeProxyBypassRules, normalizeProxyUrl } from '../../shared/network/network-proxy'
+import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
 import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
 import { resolveEnvProxyUrlForWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
 import type {
@@ -33,6 +35,29 @@ export async function lookupWebSocketRoute(target: URL): Promise<WebSocketRoute 
   }
   const proxy = resolveEnvProxyUrlForWebSocket(target, resolved?.env ?? process.env)
   return proxy ? { proxy, directFallback: resolved?.source === 'system' } : null
+}
+
+// Paired hosts can be reachable only through a private route. Never race it with a direct dial.
+export async function lookupPairedRuntimeRoute(target: URL): Promise<WebSocketRoute | null> {
+  const settings = readNetworkProxySettings()
+  if (settings?.httpProxyUrl?.trim()) {
+    const port = Number(target.port || (target.protocol === 'wss:' ? 443 : 80))
+    const bypass = normalizeProxyBypassRules(settings.httpProxyBypassRules)
+    if (matchesProxyBypassRules({ host: target.hostname, port }, bypass, 'chromium')) {
+      return null
+    }
+    const configured = normalizeProxyUrl(settings.httpProxyUrl)
+    if (!configured.ok || !configured.value) {
+      throw new Error('Invalid paired runtime proxy')
+    }
+    const proxy = new URL(configured.value)
+    if (proxy.protocol !== 'http:' && proxy.protocol !== 'https:') {
+      throw new Error('Paired runtime connections require an HTTP or HTTPS proxy')
+    }
+    return { proxy, directFallback: false }
+  }
+  const route = await lookupWebSocketRoute(target)
+  return route && { proxy: route.proxy, directFallback: false }
 }
 
 export function createCachedWebSocketRouteResolver(

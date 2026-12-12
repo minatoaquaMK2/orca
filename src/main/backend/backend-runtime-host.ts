@@ -1,3 +1,5 @@
+import { setPairedRuntimeProxyResolver } from '../../shared/remote-runtime/requests/paired-runtime-websocket'
+import { lookupPairedRuntimeRoute } from '../network/websocket-proxy-route'
 import type { BackendPortRpc } from '../../shared/backend/backend-port-rpc'
 import {
   BACKEND_PUBLIC_USAGE_METHOD,
@@ -141,6 +143,8 @@ export async function startDesktopBackendRuntimeHost(args: {
   const runtime = activatedRuntime
   const store = activatedStore
   setNetworkProxySettingsSource(() => store.getSettings())
+  setPairedRuntimeProxyResolver(lookupPairedRuntimeRoute)
+  registerCleanup(() => setPairedRuntimeProxyResolver(null))
   registerCleanup(() => setNetworkProxySettingsSource(null))
   registerCleanup(installBackendJiraBridge(control, abortSignal))
   // Main's Chromium session runs relayed integration HTTP but starts from default settings in this mode.
